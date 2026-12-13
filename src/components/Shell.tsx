@@ -44,7 +44,7 @@ const RYAN_TABS = [
 ];
 
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
-  const { user, signOut } = useStore();
+  const { user, signOut, cloud } = useStore();
   const nav = user === 'ryan' ? RYAN_NAV : CEDRIC_NAV;
   const tabs = user === 'ryan' ? RYAN_TABS : CEDRIC_TABS;
   const [quick, setQuick] = useState(false);
@@ -60,7 +60,7 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
             : <NavLink key={n.to} to={n.to} end={n.to === '/'}><Icon name={n.icon} />{n.label}</NavLink>)}
         </div>
         <div className="sidebar-foot">
-          <div className="row"><Icon name="cloud" size={18} />Sample data · Supabase next</div>
+          <div className="row"><Icon name="cloud" size={18} />{cloud ? 'Synced to the cloud' : 'Sample data on this device'}</div>
           <div className="row"><Icon name="phone" size={18} />Add to your phone’s home screen</div>
           <div className="me">
             <span className="badge sm person">{name[0]}</span>

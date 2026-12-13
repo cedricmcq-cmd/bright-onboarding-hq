@@ -112,6 +112,7 @@ export interface LockerFile {
   size: string;
   date: string;
   url?: string; // object URL for files added this session, or a link
+  storagePath?: string; // object in the Supabase 'lockers' bucket
 }
 
 export interface Template { id: string; name: string; description: string; updated: string }

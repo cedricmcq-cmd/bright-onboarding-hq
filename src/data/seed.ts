@@ -183,3 +183,13 @@ export function makeSeed(): DB {
     },
   };
 }
+
+/** A blank database for the cloud version: real data only, no samples. */
+export function makeEmpty(): DB {
+  const s = makeSeed();
+  return {
+    version: 1, clients: [], deals: [], proposals: [], prices: [], projects: [], promises: [], time: [],
+    capacity: s.capacity.map((c) => ({ ...c, committed: 0 })), invoices: [], expenses: [], partnerDeals: [], settlements: [],
+    files: [], templates: [], signed: [], posts: [], enquiries: [], settings: s.settings,
+  };
+}

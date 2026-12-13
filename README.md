@@ -20,20 +20,16 @@ npm run dev      # http://localhost:5173
 npm run build    # production build in dist/
 ```
 
-## Where things stand
+## How it's connected
 
-- **Data:** runs on sample data saved in the browser (`src/data/seed.ts`, `src/data/store.tsx`). Client names are real; amounts, dates and file sizes are placeholders. Settings › Data can export or reset it.
-- **Sign-in:** a sample picker (Cedric or Ryan) until Supabase Auth is connected.
-- **Files:** uploads work for the current session; they are stored for real once Supabase Storage is connected.
-
-## Connecting Supabase (next step)
-
-1. Move Supabase and Netlify to **cedric@brightonboarding.ca** (they're on the MindWave Gmail today).
-2. Create a Supabase project and run `supabase/migrations/0001_init.sql`. It creates every table, a private `lockers` storage bucket (one folder per client), and row-level security:
-   - `owner` (Cedric) can read and write everything.
-   - `partner` (Ryan) can see only clients marked *shared with partner*, their files, his own deals, and the partner billing tables. He can't see invoices, expenses, prices or other clients.
-3. Invite Cedric and Ryan in Supabase Auth and add a row for each to `profiles` (`role` = `owner` / `partner`).
-4. Replace `load`/`save` in `src/data/store.tsx` with Supabase queries. Screens only use `db` and `update`, so no screen changes are needed.
+- **Database:** Supabase project in the *Bright Onboarding HQ* organization (cedric@brightonboarding.ca). Every item is a row in `records` (collection + id + data). `supabase/migrations/0001_init.sql` is the exact schema that was applied.
+- **Who sees what** is enforced by the database, not the app:
+  - Cedric (`owner`) — everything.
+  - Ryan (`partner`) — clients marked *Ryan can see this* and their files, his own deals, and the Billing with Cedric tables. No invoices, expenses, prices or other clients.
+  - Anyone else who signs in sees nothing.
+- **Sign-in:** an emailed link, no passwords. Only emails in the `members` table get in. Add Ryan's email in Settings › Partner access.
+- **Files:** uploaded to the private `lockers` storage bucket, one folder per client. Links to open them expire after 10 minutes.
+- **Sample mode:** build with `VITE_LOCAL_ONLY=1` to run on sample data in the browser with no cloud (handy for demos).
 
 ## Deploy
 

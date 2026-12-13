@@ -15,6 +15,7 @@ export default function Projects() {
   const [params, setParams] = useSearchParams();
   const sel = db.projects.find((p) => p.id === params.get('p')) ?? db.projects[0];
   const [adding, setAdding] = useState(false);
+  const [newProject, setNewProject] = useState(false);
 
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast('Sign-in copied'); } catch { toast('Couldn’t copy on this device'); }
@@ -22,7 +23,10 @@ export default function Projects() {
 
   return (
     <>
-      <TopBar title="Projects & logins" sub="What each build runs on, and which account to sign in with. Passwords stay in your password manager." />
+      <TopBar title="Projects & logins" sub="What each build runs on, and which account to sign in with. Passwords stay in your password manager.">
+        <button type="button" className="btn primary" onClick={() => setNewProject(true)}><Icon name="plus" size={18} stroke={2.2} />Add project</button>
+      </TopBar>
+      {db.projects.length === 0 && <p className="empty">No projects yet. Add one to start tracking its tools and logins.</p>}
       <div className="mob-only">
         <div className="seg scroll" role="group" aria-label="Project">
           {db.projects.map((p) => <button key={p.id} type="button" aria-pressed={p.id === sel?.id} onClick={() => setParams({ p: p.id }, { replace: true })}>{p.name}</button>)}
@@ -71,6 +75,7 @@ export default function Projects() {
           </section>
         )}
       </div>
+      {newProject && <AddProject onClose={() => setNewProject(false)} onSave={(id) => { setNewProject(false); setParams({ p: id }, { replace: true }); }} />}
       {adding && sel && <AddTool onClose={() => setAdding(false)} onSave={(t) => { update((db) => { db.projects.find((p) => p.id === sel.id)!.tools.push(t); }); toast('Tool added'); setAdding(false); }} />}
     </>
   );
@@ -90,6 +95,21 @@ function AddTool({ onClose, onSave }: { onClose: () => void; onSave: (t: ToolLog
         <Field label="Sign in with (no passwords)" full><input value={signIn} onChange={(e) => setSignIn(e.target.value)} /></Field>
         <Field label="Who owns it"><select value={owner} onChange={(e) => setOwner(e.target.value as ToolOwner)}><option>Bright Onboarding</option><option>Client</option><option>Shared</option></select></Field>
         <Field label="Sign-in page"><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+function AddProject({ onClose, onSave }: { onClose: () => void; onSave: (id: string) => void }) {
+  const { db, update, toast } = useStore();
+  const [clientId, setClientId] = useState(db.clients[0]?.id ?? '');
+  const [name, setName] = useState('');
+  return (
+    <Modal title="Add a project" onClose={onClose} actions={<><button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+      <button type="button" className="btn primary" disabled={!name || !clientId} onClick={() => { const id = uid(); update((db) => { db.projects.push({ id, clientId, name, status: 'Planning', step: 1, note: '', tools: [] }); }); toast('Project added'); onSave(id); }}>Save</button></>}>
+      <div className="form-grid">
+        <Field label="Client" full><select value={clientId} onChange={(e) => setClientId(e.target.value)}>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        <Field label="Project name" full><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Water Elite website" /></Field>
       </div>
     </Modal>
   );
