@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useStore } from './data/store';
 import { Shell } from './components/Shell';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Mark } from './components/Icon';
 import Home from './pages/Home';
 import RyanHome from './pages/RyanHome';
@@ -47,7 +48,7 @@ export default function App() {
   return (
     <Routes>
       {routes.map(([path, title, Page]) => (
-        <Route key={path} path={path} element={<Shell title={title}><Page /></Shell>} />
+        <Route key={path} path={path} element={<Shell title={title}><ErrorBoundary key={path}><Page /></ErrorBoundary></Shell>} />
       ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -28,7 +28,11 @@ function toRow(c: Collection, item: Record<string, unknown>): Row {
 
 export async function whoAmI(): Promise<UserId | null> {
   if (!supabase) return null;
-  const { data } = await supabase.from('members').select('person_key').limit(1).maybeSingle();
+  // Cedric can read every member row, so look up the signed-in email specifically.
+  const { data: auth } = await supabase.auth.getUser();
+  const email = auth.user?.email?.toLowerCase();
+  if (!email) return null;
+  const { data } = await supabase.from('members').select('person_key').eq('email', email).maybeSingle();
   return (data?.person_key as UserId) ?? null;
 }
 
