@@ -31,6 +31,17 @@ npm run build    # production build in dist/
 - **Files:** uploaded to the private `lockers` storage bucket, one folder per client. Links to open them expire after 10 minutes.
 - **Sample mode:** build with `VITE_LOCAL_ONLY=1` to run on sample data in the browser with no cloud (handy for demos).
 
+## Claude connector (MCP)
+
+`supabase/functions/mcp` is an MCP server deployed as a Supabase Edge Function at
+`https://ldxwctdknhocudetjovg.supabase.co/functions/v1/mcp`. Add it to Claude as a custom connector.
+
+- **Sign-in:** OAuth 2.1 through Supabase Auth. Claude sends you to `/oauth/consent` in this app to approve.
+- **What it can do:** read everything you can see; add and update leads, clients, promises, time, expenses, invoice drafts and status, proposals, prices and partner deals. It never deletes, and it doesn't send emails.
+- **Who it acts as:** whoever approved it. Ryan's connection gets only his tools and his share of the data, enforced by the same row-level security.
+- **Setup (once):** Supabase › Authentication › OAuth Server: enable it, set the authorization path to `/oauth/consent`, and allow dynamic client registration. Site URL must be `https://bright-onboarding-hq.netlify.app`.
+- **Redeploy:** the function is deployed with JWT verification off because it checks tokens itself (so it can send the OAuth sign-in challenge).
+
 ## Deploy
 
 Netlify: connect this repo; `netlify.toml` builds `dist/` and `public/_redirects` handles page routes.

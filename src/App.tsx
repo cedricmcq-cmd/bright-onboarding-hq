@@ -17,6 +17,7 @@ import Time from './pages/Time';
 import Billing from './pages/Billing';
 import Files from './pages/Files';
 import Settings from './pages/Settings';
+import Consent from './pages/Consent';
 
 const CEDRIC: [string, string, () => ReactElement][] = [
   ['/', 'Today', Home],
@@ -50,6 +51,7 @@ export default function App() {
       {routes.map(([path, title, Page]) => (
         <Route key={path} path={path} element={<Shell title={title}><ErrorBoundary key={path}><Page /></ErrorBoundary></Shell>} />
       ))}
+      <Route path="/oauth/consent" element={<Consent />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
