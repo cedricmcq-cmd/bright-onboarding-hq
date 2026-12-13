@@ -52,6 +52,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const [message, setMessage] = useState<string | null>(null);
   const saving = useRef(Promise.resolve());
+  const signedIn = useRef(false);
 
   const toast = useCallback((msg: string) => {
     setMessage(msg);
@@ -61,7 +62,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const commit = useCallback((next: DB) => { dbRef.current = next; setDb(next); }, []);
 
   const reload = useCallback(async () => {
-    if (!cloud) return;
+    if (!cloud || !signedIn.current) return; // nothing to refresh before sign-in
     try {
       await saving.current;
       commit(await loadAll(makeEmpty()));
@@ -74,6 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let alive = true;
     const start = async (sessionEmail: string | null) => {
       if (!alive) return;
+      signedIn.current = false;
       if (!sessionEmail) { setEmail(null); setUser(null); setStatus('signedOut'); return; }
       setEmail(sessionEmail);
       setStatus('loading');
@@ -83,7 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const data = await loadAll(makeEmpty());
         if (!alive) return;
-        commit(data); setUser(who); setStatus('ready');
+        commit(data); setUser(who); setStatus('ready'); signedIn.current = true;
       } catch { setStatus('error'); }
     };
     supabase.auth.getSession().then(({ data }) => start(data.session?.user.email ?? null));
