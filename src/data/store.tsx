@@ -32,6 +32,7 @@ interface StoreValue {
   cloud: boolean;
   signIn: (u: UserId) => void; // local mode only
   sendLink: (email: string) => Promise<string | null>;
+  verifyCode: (email: string, code: string) => Promise<string | null>;
   signOut: () => void;
   reload: () => void;
   toast: (msg: string) => void;
@@ -117,6 +118,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!supabase) return 'Cloud sign-in is off';
       const { error } = await supabase.auth.signInWithOtp({ email: addr.trim().toLowerCase(), options: { emailRedirectTo: window.location.origin } });
       return error?.message ?? null;
+    },
+    verifyCode: async (addr, code) => {
+      if (!supabase) return 'Cloud sign-in is off';
+      const { error } = await supabase.auth.verifyOtp({ email: addr.trim().toLowerCase(), token: code.replace(/\s+/g, ''), type: 'email' });
+      return error ? (/expired|invalid/i.test(error.message) ? 'That code didn’t work. Check it, or send a new one.' : error.message) : null;
     },
     signOut: () => {
       if (cloud && supabase) { void supabase.auth.signOut(); commit(makeEmpty()); return; }

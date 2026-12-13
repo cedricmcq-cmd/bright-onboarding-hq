@@ -84,7 +84,8 @@ function Brand() {
 
 /** Cloud sign-in: an emailed link, no passwords. Only emails on the members list get in. */
 function CloudGate() {
-  const { status, email, sendLink, signOut, reload } = useStore();
+  const { status, email, sendLink, verifyCode, signOut, reload } = useStore();
+  const [code, setCode] = useState('');
   const [addr, setAddr] = useState('');
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -104,19 +105,32 @@ function CloudGate() {
       <form className="card" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setErr(null);
         const error = await sendLink(addr); setBusy(false);
-        if (error) setErr(error); else setSent(true);
+        if (error) setErr(error); else { setSent(true); setCode(''); }
       }}>
         <Brand />
         {sent ? (<>
-          <h1 style={{ fontSize: 26 }}>Check your email</h1>
-          <p>We sent a sign-in link to <strong>{addr}</strong>. Open it on this device to sign in.</p>
-          <button type="button" className="btn ghost" onClick={() => setSent(false)}>Use a different email</button>
+          <h1 style={{ fontSize: 26 }}>Enter your code</h1>
+          <p>We emailed a sign-in code to <strong>{addr}</strong>.</p>
+          <label className="field"><span>Code</span>
+            <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={10} value={code} autoFocus
+              onChange={(e) => setCode(e.target.value)} placeholder="123456" style={{ fontSize: 24, letterSpacing: '0.2em', textAlign: 'center' }} />
+          </label>
+          {err && <p className="small" style={{ color: 'var(--danger)' }}>{err}</p>}
+          <button type="button" className="btn primary" disabled={busy || code.replace(/\s/g, '').length < 6} onClick={async () => {
+            setBusy(true); setErr(null);
+            const error = await verifyCode(addr, code); setBusy(false);
+            if (error) setErr(error);
+          }}>{busy ? 'Checking…' : 'Sign in'}</button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="submit" className="btn ghost sm" disabled={busy}>Send a new code</button>
+            <button type="button" className="btn ghost sm" onClick={() => { setSent(false); setCode(''); setErr(null); }}>Use a different email</button>
+          </div>
         </>) : (<>
           <h1 style={{ fontSize: 28 }}>Sign in</h1>
           <label className="field"><span>Email</span><input type="email" autoComplete="email" required value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="you@example.com" /></label>
           {err && <p className="small" style={{ color: 'var(--danger)' }}>{err}</p>}
-          <button type="submit" className="btn primary" disabled={busy || !addr}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
-          <p className="small muted">No password needed. Only Cedric and Ryan can get in.</p>
+          <button type="submit" className="btn primary" disabled={busy || !addr}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+          <p className="small muted">No password needed. Works in the home-screen app too. Only Cedric and Ryan can get in.</p>
         </>)}
       </form>
     </div>

@@ -27,7 +27,7 @@ npm run build    # production build in dist/
   - Cedric (`owner`) — everything.
   - Ryan (`partner`) — clients marked *Ryan can see this* and their files, his own deals, and the Billing with Cedric tables. No invoices, expenses, prices or other clients.
   - Anyone else who signs in sees nothing.
-- **Sign-in:** an emailed link, no passwords. Only emails in the `members` table get in. Add Ryan's email in Settings › Partner access.
+- **Sign-in:** a one-time code sent by email (works inside the home-screen app), no passwords. The Supabase "Magic Link" and "Confirm signup" email templates must include `{{ .Token }}`. Only emails in the `members` table get in. Add Ryan's email in Settings › Partner access.
 - **Files:** uploaded to the private `lockers` storage bucket, one folder per client. Links to open them expire after 10 minutes.
 - **Sample mode:** build with `VITE_LOCAL_ONLY=1` to run on sample data in the browser with no cloud (handy for demos).
 
