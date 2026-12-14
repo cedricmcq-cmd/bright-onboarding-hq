@@ -50,6 +50,7 @@ export default function Consent() {
               <strong>It will be able to:</strong>
               <span>• Look up clients, leads, promises, invoices, time and files</span>
               <span>• Add and update leads, promises, time, expenses, invoice drafts, proposals and partner deals</span>
+              <span>• Save files and links to client lockers, and get download links</span>
               <span>• It can’t delete anything, and it only sees what you can see</span>
             </div>
             {details.client?.uri && <p className="tiny muted">App website: {details.client.uri}</p>}

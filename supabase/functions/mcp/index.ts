@@ -174,7 +174,79 @@ const TOOLS: Tool[] = [
     },
   },
 
+  {
+    name: 'get_file_link', readOnly: true,
+    description: 'Get a download link (valid 10 minutes) for a file in a client’s locker, or the address of a saved link.',
+    inputSchema: { type: 'object', properties: { client: str('Client name or id'), file: str('File name (or part of it)') }, required: ['client', 'file'] },
+    run: async (ctx, a) => {
+      const c = await resolveClient(ctx, a.client);
+      const q = String(a.file ?? '').toLowerCase();
+      const matches = (await list(ctx, 'files')).filter((f) => f.clientId === c.id && String(f.name).toLowerCase().includes(q));
+      if (!matches.length) throw new UserError(`No file matching "${a.file}" in ${c.name}’s locker.`);
+      if (matches.length > 1) throw new UserError(`Several files match: ${matches.map((f) => f.name).join(', ')}. Be more specific.`);
+      const f = matches[0];
+      if (f.section === 'link' || !f.storagePath) return { name: f.name, link: f.url ?? null, note: f.url ? undefined : 'This entry has no file attached.' };
+      const { data, error } = await ctx.db.storage.from('lockers').createSignedUrl(String(f.storagePath), 600);
+      if (error || !data) throw new UserError('Couldn’t make a download link: ' + (error?.message ?? 'unknown error'));
+      return { name: f.name, download_link: data.signedUrl, expires_in_minutes: 10 };
+    },
+  },
+
   // ----- add & update (no deletes) -----
+  {
+    name: 'add_locker_link',
+    description: 'Save a link in a client’s locker: a Claude artifact, Google Drive or Docs link, preview site, Figma file, etc.',
+    inputSchema: { type: 'object', properties: { client: str('Client name or id'), name: str('What it is, e.g. "Homepage design (Claude)"'), url: str('https:// address') }, required: ['client', 'name', 'url'] },
+    run: async (ctx, a) => {
+      const c = await resolveClient(ctx, a.client);
+      const url = String(a.url ?? '');
+      if (!/^https:\/\/[^\s]+\.[^\s]+/.test(url)) throw new UserError('The link must start with https://');
+      const item = { id: newId(), clientId: c.id, name: String(a.name), kind: 'LINK', section: 'link', source: ctx.person === 'ryan' ? 'From Ryan (via Claude)' : 'Added via Claude', size: '—', date: today(), url };
+      await put(ctx, 'files', item);
+      return { added: { client: c.name, name: item.name, url } };
+    },
+  },
+  {
+    name: 'add_locker_file',
+    description: 'Upload a file into a client’s locker (proposal PDF, deck, image, notes, install file…). Pass the file as base64 in content_base64, or plain text in text_content for .md/.txt/.csv/.html files. Max 10 MB.',
+    inputSchema: { type: 'object', properties: {
+      client: str('Client name or id'),
+      file_name: str('File name with extension, e.g. "Water-Elite-Proposal-v2.pdf"'),
+      content_base64: str('The file’s bytes, base64-encoded'),
+      text_content: str('Plain-text content instead of base64 (for text files)'),
+      section: { type: 'string', enum: ['doc', 'image', 'install', 'brand'], description: 'Locker section; worked out from the file type if left out' },
+    }, required: ['client', 'file_name'] },
+    run: async (ctx, a) => {
+      const c = await resolveClient(ctx, a.client);
+      const name = String(a.file_name ?? '').trim().replace(/[\/\\]/g, '_');
+      if (!name || !name.includes('.')) throw new UserError('Give a file name with an extension, like notes.pdf.');
+      let bytes: Uint8Array;
+      if (typeof a.content_base64 === 'string' && a.content_base64) {
+        try { bytes = Uint8Array.from(atob(a.content_base64.replace(/^data:[^,]*,/, '').replace(/\s+/g, '')), (ch) => ch.charCodeAt(0)); }
+        catch { throw new UserError('content_base64 isn’t valid base64.'); }
+      } else if (typeof a.text_content === 'string') {
+        bytes = new TextEncoder().encode(a.text_content);
+      } else throw new UserError('Send the file in content_base64 or text_content.');
+      if (bytes.length === 0) throw new UserError('The file is empty.');
+      if (bytes.length > 10 * 1024 * 1024) throw new UserError('That file is over 10 MB. Upload it in the app instead.');
+      const ext = name.split('.').pop()!.toUpperCase();
+      const kind = ext.length > 5 ? 'FILE' : ext;
+      const section = typeof a.section === 'string' ? a.section
+        : ['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'HEIC'].includes(kind) ? 'image'
+        : ['PDF', 'PPTX', 'PPT', 'DOCX', 'DOC', 'KEY', 'TXT', 'MD', 'HTML'].includes(kind) ? 'doc'
+        : ['SVG', 'AI', 'EPS'].includes(kind) ? 'brand' : 'install';
+      const types: Record<string, string> = { PDF: 'application/pdf', PNG: 'image/png', JPG: 'image/jpeg', JPEG: 'image/jpeg', GIF: 'image/gif', WEBP: 'image/webp', SVG: 'image/svg+xml', TXT: 'text/plain', MD: 'text/markdown', CSV: 'text/csv', HTML: 'text/html', JSON: 'application/json', ZIP: 'application/zip',
+        DOCX: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', PPTX: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+      const id = newId();
+      const path = `${c.id}/${id}-${name.replace(/[^\w.\- ]+/g, '_')}`;
+      const { error } = await ctx.db.storage.from('lockers').upload(path, bytes, { contentType: types[kind] ?? 'application/octet-stream', upsert: false });
+      if (error) throw new UserError(/row-level security|not allowed|unauthorized/i.test(error.message) ? 'You don’t have access to this client’s locker.' : 'Upload failed: ' + error.message);
+      const size = bytes.length < 1024 ? `${bytes.length} B` : bytes.length < 1024 ** 2 ? `${Math.round(bytes.length / 1024)} KB` : `${(bytes.length / 1024 ** 2).toFixed(1)} MB`;
+      const item = { id, clientId: c.id, name, kind, section, source: ctx.person === 'ryan' ? 'From Ryan (via Claude)' : 'Added via Claude', size, date: today(), storagePath: path };
+      await put(ctx, 'files', item);
+      return { added: { client: c.name, name, section, size } };
+    },
+  },
   {
     name: 'add_client',
     description: 'Add a client. Ryan’s new clients are automatically shared with him.',
